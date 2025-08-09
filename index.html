@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TalentHub - Plataforma de Empleo</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #e82127;
+            --dark: #0a0a0a;
+            --light: #f8f8f8;
+            --gray: #888;
+            --card-bg: #1a1a1a;
+            --premium-bg: #2a2416;
+            --premium-accent: #d4af37;
+            --premium-border: #d4af37;
+            --urgent-bg: #2a0a0a;
+            --urgent-accent: #ff3333;
+            --urgent-border: #ff3333;
+            --text: #ffffff;
+            --transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background-color: var(--dark);
+            color: var(--text);
+            overflow-x: hidden;
+        }
+        /* Header y Navegación */
+        header {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            background: rgba(10, 10, 10, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            padding: 15px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.5);
+        }
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+        }
+        .logo i {
+            margin-right: 10px;
+            font-size: 28px;
+        }
+        nav ul {
+            display: flex;
+            list-style: none;
+        }
+        nav ul li {
+            margin-left: 30px;
+        }
+        nav ul li a {
+            color: var(--text);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 16px;
+            position: relative;
+            transition: var(--transition);
+            padding: 8px 0;
+        }
+        nav ul li a::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background-color: var(--primary);
+            transition: var(--transition);
+        }
+        nav ul li a:hover {
+            color: var(--primary);
+        }
+        nav ul li a:hover::after {
+            width: 100%;
+        }
+        /* Secciones */
+        section {
+            padding: 100px 50px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .section-title {
+            font-size: 42px;
+            margin-bottom: 20px;
+            text-align: center;
+            position: relative;
+            padding-bottom: 15px;
+        }
+        .section-title::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 4px;
+            background-color: var(--primary);
+        }
+        .section-subtitle {
+            font-size: 18px;
+            color: var(--gray);
+            max-width: 700px;
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        /* Sección Trabajos */
+        .filters {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 40px;
+            width: 100%;
+        }
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            min-width: 200px;
+        }
+        .filter-group label {
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--gray);
+        }
+        .filter-group select, .filter-group input {
+            padding: 12px 15px;
+            background-color: var(--card-bg);
+            border: 1px solid #333;
+            border-radius: 6px;
+            color: var(--text);
+            font-size: 16px;
+            transition: var(--transition);
+        }
+        .filter-group select:focus, .filter-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(232, 33, 39, 0.2);
+        }
+        .jobs-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 30px;
+            width: 100%;
+        }
+        
+        /* Estilos para las cards con efecto flip */
+        .flip-card {
+            background-color: transparent;
+            perspective: 1000px;
+            height: 520px;
+            width: 100%;
+        }
+        
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.8s;
+            transform-style: preserve-3d;
+        }
+        
+        .flip-card:hover .flip-card-inner {
+            transform: rotateY(180deg);
+        }
+        
+        .flip-card-front, .flip-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .flip-card-back {
+            transform: rotateY(180deg);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .job-card {
+            background-color: var(--card-bg);
+            transition: var(--transition);
+            position: relative;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .job-card:hover {
+            box-shadow: 0 15px 40px rgba(232, 33, 39, 0.3);
+        }
+        
+        .job-card.premium {
+            background-color: var(--premium-bg);
+            border: 2px solid var(--premium-border);
+            box-shadow: 0 10px 30px rgba(212, 175, 55, 0.3);
+        }
+        
+        .job-card.premium:hover {
+            box-shadow: 0 15px 40px rgba(212, 175, 55, 0.5);
+        }
+        
+        .job-card.urgent {
+            background-color: var(--urgent-bg);
+            border: 2px solid var(--urgent-border);
+            box-shadow: 0 10px 30px rgba(255, 51, 51, 0.3);
+        }
+        
+        .job-card.urgent:hover {
+            box-shadow: 0 15px 40px rgba(255, 51, 51, 0.5);
+        }
+        
+        .job-card-back {
+            background-color: var(--card-bg);
+            transition: var(--transition);
+            position: relative;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .job-card-back.premium {
+            background-color: var(--premium-bg);
+            border: 2px solid var(--premium-border);
+        }
+        
+        .job-card-back.urgent {
+            background-color: var(--urgent-bg);
+            border: 2px solid var(--urgent-border);
+        }
+        
+        .job-image {
+            height: 200px;
+            width: 100%;
+            object-fit: cover;
+        }
+        
+        .job-content {
+            padding: 25px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .job-title {
+            font-size: 22px;
+            margin-bottom: 10px;
+            color: var(--primary);
+        }
+        
+        .job-card.premium .job-title,
+        .job-card-back.premium .job-title {
+            color: var(--premium-accent);
+        }
+        
+        .job-card.urgent .job-title,
+        .job-card-back.urgent .job-title {
+            color: var(--urgent-accent);
+        }
+        
+        .job-company {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: var(--light);
+        }
+        
+        .job-details {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+        
+        .job-detail {
+            display: flex;
+            align-items: center;
+            color: var(--gray);
+        }
+        
+        .job-detail i {
+            margin-right: 8px;
+            color: var(--primary);
+        }
+        
+        .job-card.premium .job-detail i,
+        .job-card-back.premium .job-detail i {
+            color: var(--premium-accent);
+        }
+        
+        .job-card.urgent .job-detail i,
+        .job-card-back.urgent .job-detail i {
+            color: var(--urgent-accent);
+        }
+        
+        .job-salary {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-top: 15px;
+        }
+        
+        .job-card.premium .job-salary,
+        .job-card-back.premium .job-salary {
+            color: var(--premium-accent);
+        }
+        
+        .job-card.urgent .job-salary,
+        .job-card-back.urgent .job-salary {
+            color: var(--urgent-accent);
+        }
+        
+        .job-contact {
+            margin-top: auto;
+            padding-top: 15px;
+            border-top: 1px solid #333;
+        }
+        
+        .job-card.premium .job-contact,
+        .job-card-back.premium .job-contact {
+            border-top: 1px solid rgba(212, 175, 55, 0.3);
+        }
+        
+        .job-card.urgent .job-contact,
+        .job-card-back.urgent .job-contact {
+            border-top: 1px solid rgba(255, 51, 51, 0.3);
+        }
+        
+        .job-contact-info {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            color: var(--gray);
+        }
+        
+        .job-contact-info i {
+            margin-right: 10px;
+            color: var(--primary);
+        }
+        
+        .job-card.premium .job-contact-info i,
+        .job-card-back.premium .job-contact-info i {
+            color: var(--premium-accent);
+        }
+        
+        .job-card.urgent .job-contact-info i,
+        .job-card-back.urgent .job-contact-info i {
+            color: var(--urgent-accent);
+        }
+        
+        .job-tag {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background-color: rgba(232, 33, 39, 0.9);
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            z-index: 10;
+        }
+        
+        .job-card.premium .job-tag,
+        .job-card-back.premium .job-tag {
+            background-color: var(--premium-accent);
+            color: var(--dark);
+        }
+        
+        .job-card.urgent .job-tag,
+        .job-card-back.urgent .job-tag {
+            background-color: var(--urgent-accent);
+            color: white;
+        }
+        
+        .premium-badge {
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            background-color: var(--premium-accent);
+            color: var(--dark);
+            width: 100px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            transform: rotate(-45deg);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+        
+        .urgent-badge {
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            background-color: var(--urgent-accent);
+            color: white;
+            width: 100px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            transform: rotate(-45deg);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 12px 30px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            text-align: center;
+            text-decoration: none;
+            width: 100%;
+        }
+        
+        .btn:hover {
+            background-color: #c41b20;
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(232, 33, 39, 0.3);
+        }
+        
+        .job-card.premium .btn,
+        .job-card-back.premium .btn {
+            background-color: var(--premium-accent);
+            color: var(--dark);
+        }
+        
+        .job-card.premium .btn:hover,
+        .job-card-back.premium .btn:hover {
+            background-color: #b8941f;
+            box-shadow: 0 10px 20px rgba(212, 175, 55, 0.3);
+        }
+        
+        .job-card.urgent .btn,
+        .job-card-back.urgent .btn {
+            background-color: var(--urgent-accent);
+            color: white;
+        }
+        
+        .job-card.urgent .btn:hover,
+        .job-card-back.urgent .btn:hover {
+            background-color: #e60000;
+            box-shadow: 0 10px 20px rgba(255, 51, 51, 0.3);
+        }
+        
+        .btn-whatsapp {
+            background-color: #25D366;
+        }
+        
+        .btn-whatsapp:hover {
+            background-color: #128C7E;
+            box-shadow: 0 10px 20px rgba(37, 211, 102, 0.3);
+        }
+        
+        /* Contenido de la parte trasera */
+        .back-content {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            padding: 25px;
+            overflow: hidden;
+        }
+        
+        .back-header {
+            margin-bottom: 15px;
+        }
+        
+        .back-body {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            padding-right: 5px;
+        }
+        
+        .back-body::-webkit-scrollbar {
+            width: 5px;
+        }
+        
+        .back-body::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+        }
+        
+        .back-body::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 5px;
+        }
+        
+        .job-card-back.premium .back-body::-webkit-scrollbar-thumb {
+            background: var(--premium-accent);
+        }
+        
+        .job-card-back.urgent .back-body::-webkit-scrollbar-thumb {
+            background: var(--urgent-accent);
+        }
+        
+        .job-description {
+            margin-bottom: 15px;
+            text-align: left;
+            line-height: 1.4;
+        }
+        
+        .job-description h4 {
+            font-size: 16px;
+            margin-bottom: 8px;
+            color: var(--primary);
+        }
+        
+        .job-card.premium .job-description h4,
+        .job-card-back.premium .job-description h4 {
+            color: var(--premium-accent);
+        }
+        
+        .job-card.urgent .job-description h4,
+        .job-card-back.urgent .job-description h4 {
+            color: var(--urgent-accent);
+        }
+        
+        .job-description p {
+            font-size: 14px;
+            color: var(--gray);
+            margin: 0;
+        }
+        
+        .job-requirements {
+            margin-bottom: 15px;
+            text-align: left;
+        }
+        
+        .job-requirements h4 {
+            font-size: 16px;
+            margin-bottom: 8px;
+            color: var(--primary);
+        }
+        
+        .job-card.premium .job-requirements h4,
+        .job-card-back.premium .job-requirements h4 {
+            color: var(--premium-accent);
+        }
+        
+        .job-card.urgent .job-requirements h4,
+        .job-card-back.urgent .job-requirements h4 {
+            color: var(--urgent-accent);
+        }
+        
+        .job-requirements ul {
+            padding-left: 20px;
+            margin: 0;
+        }
+        
+        .job-requirements li {
+            margin-bottom: 5px;
+            color: var(--gray);
+            font-size: 14px;
+        }
+        
+        .job-benefits {
+            margin-bottom: 15px;
+            text-align: left;
+        }
+        
+        .job-benefits h4 {
+            font-size: 16px;
+            margin-bottom: 8px;
+            color: var(--primary);
+        }
+        
+        .job-card.premium .job-benefits h4,
+        .job-card-back.premium .job-benefits h4 {
+            color: var(--premium-accent);
+        }
+        
+        .job-card.urgent .job-benefits h4,
+        .job-card-back.urgent .job-benefits h4 {
+            color: var(--urgent-accent);
+        }
+        
+        .job-benefits ul {
+            padding-left: 20px;
+            margin: 0;
+        }
+        
+        .job-benefits li {
+            margin-bottom: 5px;
+            color: var(--gray);
+            font-size: 14px;
+        }
+        
+        .back-footer {
+            margin-top: auto;
+        }
+        
+        .flip-hint {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            font-size: 12px;
+            color: var(--gray);
+            display: flex;
+            align-items: center;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 5px 10px;
+            border-radius: 15px;
+            z-index: 5;
+        }
+        
+        .flip-hint i {
+            margin-left: 5px;
+        }
+        
+        /* Sección Mapa */
+        #map {
+            width: 100%;
+            height: 600px;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            z-index: 1;
+        }
+        
+        .map-container {
+            width: 100%;
+            position: relative;
+            margin-top: 20px;
+        }
+        
+        .map-info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: rgba(26, 26, 26, 0.9);
+            padding: 15px;
+            border-radius: 8px;
+            max-width: 300px;
+            z-index: 1000;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .map-info h3 {
+            margin-bottom: 10px;
+            color: var(--primary);
+        }
+        
+        .map-info p {
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        
+        /* Sección Contacto */
+        .contact-container {
+            width: 100%;
+            max-width: 800px;
+        }
+        
+        .contact-info {
+            background-color: var(--card-bg);
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .contact-info h3 {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: var(--primary);
+        }
+        
+        .alert {
+            background-color: rgba(232, 33, 39, 0.1);
+            border-left: 4px solid var(--primary);
+            padding: 15px 20px;
+            margin-bottom: 30px;
+            border-radius: 4px;
+        }
+        
+        .alert h4 {
+            color: var(--primary);
+            margin-bottom: 10px;
+        }
+        
+        .contact-info-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+        
+        .contact-info-item i {
+            font-size: 24px;
+            color: var(--primary);
+            margin-right: 15px;
+            width: 30px;
+        }
+        
+        .contact-info-item div h4 {
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+        
+        .contact-info-item div p {
+            color: var(--gray);
+        }
+        
+        /* Footer */
+        footer {
+            background-color: #050505;
+            padding: 50px;
+            text-align: center;
+            color: var(--gray);
+        }
+        
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .social-links {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .social-links a {
+            color: var(--gray);
+            font-size: 20px;
+            transition: var(--transition);
+        }
+        
+        .social-links a:hover {
+            color: var(--primary);
+            transform: translateY(-5px);
+        }
+        
+        /* Animaciones */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .animate-in {
+            animation: fadeIn 0.8s ease forwards;
+        }
+        
+        /* Responsive */
+        @media (max-width: 992px) {
+            .filters {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .filter-group {
+                width: 100%;
+                max-width: 400px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            header {
+                padding: 15px 20px;
+            }
+            
+            nav ul {
+                flex-direction: column;
+                position: absolute;
+                top: 80px;
+                left: 0;
+                width: 100%;
+                background-color: rgba(10, 10, 10, 0.95);
+                padding: 20px;
+                display: none;
+            }
+            
+            nav ul.active {
+                display: flex;
+            }
+            
+            .menu-toggle {
+                display: block;
+                font-size: 24px;
+                cursor: pointer;
+            }
+            
+            section {
+                padding: 80px 20px;
+            }
+            
+            .section-title {
+                font-size: 32px;
+            }
+            
+            .jobs-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .flip-card {
+                height: 520px;
+            }
+            
+            #map {
+                height: 400px;
+            }
+        }
+        
+        .menu-toggle {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">
+            <i class="fas fa-briefcase"></i>
+            TalentHub
+        </div>
+        <nav>
+            <ul>
+                <li><a href="#trabajos" class="nav-link">Trabajos</a></li>
+                <li><a href="#mapa" class="nav-link">Mapa</a></li>
+                <li><a href="#empleadores" class="nav-link">¿Buscas empleados?</a></li>
+            </ul>
+        </nav>
+        <div class="menu-toggle">
+            <i class="fas fa-bars"></i>
+        </div>
+    </header>
+    <section id="trabajos">
+        <h2 class="section-title animate-in">Encuentra tu próximo trabajo</h2>
+        <p class="section-subtitle animate-in">Explora las oportunidades laborales más recientes en Buenos Aires</p>
+        
+        <div class="filters animate-in">
+            <div class="filter-group">
+                <label for="location-filter">Ubicación</label>
+                <select id="location-filter">
+                    <option value="all">Todas las ubicaciones</option>
+                    <option value="Palermo">Palermo</option>
+                    <option value="Villa Devoto">Villa Devoto</option>
+                    <option value="Caballito">Caballito</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label for="sector-filter">Rubro</label>
+                <select id="sector-filter">
+                    <option value="all">Todos los rubros</option>
+                    <option value="farmacia">Farmacia</option>
+                    <option value="cafeteria">Cafetería</option>
+                    <option value="tecnologia">Tecnología</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label for="order-filter">Ordenar por</label>
+                <select id="order-filter">
+                    <option value="recent">Más recientes</option>
+                    <option value="salary">Mayor salario</option>
+                    <option value="company">Nombre de empresa</option>
+                    <option value="premium">Destacados primero</option>
+                    <option value="urgent">Urgentes primero</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="jobs-container" id="jobs-container">
+            <!-- Los trabajos se cargarán dinámicamente con JavaScript -->
+        </div>
+    </section>
+    <section id="mapa">
+        <h2 class="section-title animate-in">Mapa de oportunidades</h2>
+        <p class="section-subtitle animate-in">Encuentra trabajos cerca de ti en Buenos Aires</p>
+        
+        <div class="map-container animate-in">
+            <div id="map"></div>
+            <div class="map-info">
+                <h3>Información del mapa</h3>
+                <p>Cada punto representa una empresa buscando empleados.</p>
+                <p>Haz clic en los marcadores para ver más detalles.</p>
+                <p><i class="fas fa-map-marker-alt"></i> <span id="location-count">0</span> ubicaciones disponibles</p>
+            </div>
+        </div>
+    </section>
+    <section id="empleadores">
+        <h2 class="section-title animate-in">¿Buscas empleados?</h2>
+        <p class="section-subtitle animate-in">Publica tus ofertas laborales y encuentra el talento que necesitas</p>
+        
+        <div class="contact-container animate-in">
+            <div class="contact-info">
+                <div class="alert">
+                    <h4><i class="fas fa-exclamation-circle"></i> ¡Importante!</h4>
+                    <p>El mercado laboral está en movimiento constante. Publica tu oferta ahora y aprovecha la ola de talento buscando nuevas oportunidades. No pierdas más tiempo!</p>
+                </div>
+                
+                <h3>Contacto para publicar ofertas</h3>
+                
+                <div class="contact-info-item">
+                    <i class="fas fa-envelope"></i>
+                    <div>
+                        <h4>Email</h4>
+                        <p>juanma.lunaok@gmail.com</p>
+                    </div>
+                </div>
+                
+                <div class="contact-info-item">
+                    <i class="fas fa-phone"></i>
+                    <div>
+                        <h4>Teléfono</h4>
+                        <p>11-2384-8243</p>
+                    </div>
+                </div>
+                
+                <div class="contact-info-item">
+                    <i class="fas fa-clock"></i>
+                    <div>
+                        <h4>Horario de atención</h4>
+                        <p>Lunes a Viernes: 9:00 - 18:00</p>
+                    </div>
+                </div>
+                
+                <div class="contact-info-item">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <div>
+                        <h4>Ubicación</h4>
+                        <p>Capital Federal, Buenos Aires</p>
+                    </div>
+                </div>
+                
+                <div class="contact-info-item">
+                    <i class="fas fa-briefcase"></i>
+                    <div>
+                        <h4>Proceso de publicación</h4>
+                        <p>Envíanos un email con los detalles de la oferta y nos encargaremos de publicarla en nuestra plataforma.</p>
+                    </div>
+                </div>
+                
+                <div class="contact-info-item">
+                    <i class="fas fa-star"></i>
+                    <div>
+                        <h4>Anuncios Destacados</h4>
+                        <p>Destaca tu oferta y llega a más candidatos. ¡Pregunta por nuestros planes premium!</p>
+                    </div>
+                </div>
+                
+                <div class="contact-info-item">
+                    <i class="fas fa-fire"></i>
+                    <div>
+                        <h4>Anuncios Urgentes</h4>
+                        <p>¿Necesitas cubrir una vacante ya mismo? Nuestros anuncios urgententes tienen máxima prioridad.</p>
+                    </div>
+                </div>
+                
+                <a href="mailto:juanma.lunaok@gmail.com?subject=Publicación de oferta laboral - TalentHub" class="btn" style="margin-top: 20px;">Enviar email ahora</a>
+            </div>
+        </div>
+    </section>
+    <footer>
+        <div class="footer-content">
+            <p>&copy; 2023 TalentHub. Todos los derechos reservados.</p>
+            <div class="social-links">
+                <a href="#"><i class="fab fa-facebook"></i></a>
+                <a href="#"><i class="fab fa-twitter"></i></a>
+                <a href="#"><i class="fab fa-instagram"></i></a>
+                <a href="#"><i class="fab fa-linkedin"></i></a>
+            </div>
+        </div>
+    </footer>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Datos de los trabajos
+        const jobsData = [
+            {
+                id: 1,
+                title: "Auxiliar Farmacéutico",
+                company: "Salud Global",
+                location: "Palermo",
+                sector: "farmacia",
+                salary: "$980.000",
+                address: "Juncal 4590, entre Godoy Cruz y Fray Justo Santa María de Oro, Palermo",
+                contactPhone: "1132812825",
+                // URL directa de la imagen actualizada
+                image: "https://iili.io/FLl1pUP.png",
+                // Coordenadas exactas proporcionadas
+                coordinates: [-34.57699374198771, -58.42348133317002],
+                date: new Date(2023, 10, 15),
+                premium: false,
+                urgent: false,
+                description: "Buscamos un auxiliar farmacéutico con experiencia en atención al público y manejo de sistemas de inventario. El candidato ideal será proactivo, organizado y con excelentes habilidades de comunicación.",
+                requirements: [
+                    "Experiencia previa en farmacia",
+                    "Conocimiento de medicamentos",
+                    "Habilidades de atención al cliente",
+                    "Disponibilidad para trabajar en turnos rotativos"
+                ],
+                benefits: [
+                    "Salario competitivo",
+                    "Capacitación continua",
+                    "Posibilidad de crecimiento",
+                    "Seguro médico"
+                ]
+            },
+            {
+                id: 2,
+                title: "Barista",
+                company: "Cafe Martinez",
+                location: "Villa Devoto",
+                sector: "cafeteria",
+                salary: "$340.000",
+                address: "Villa Devoto, Buenos Aires",
+                contactPhone: "1132812825",
+                // URL de la imagen
+                image: "https://iili.io/FL1r2hG.png",
+                // Coordenadas proporcionadas
+                coordinates: [-34.60103901527873, -58.51246896547372],
+                date: new Date(2023, 10, 20),
+                premium: true,
+                urgent: false,
+                description: "Cafe Martinez busca baristas apasionados por el café con experiencia en la preparación de bebidas de alta calidad. Ofrecemos un ambiente de trabajo dinámico y la oportunidad de crecer profesionalmente.",
+                requirements: [
+                    "Experiencia previa como barista",
+                    "Conocimientos de café de especialidad",
+                    "Habilidades para trabajar en equipo",
+                    "Presentación impecable"
+                ],
+                benefits: [
+                    "Capacitación en café de especialidad",
+                    "Horarios flexibles",
+                    "Descuentos en productos",
+                    "Ambiente de trabajo agradable"
+                ]
+            },
+            {
+                id: 3,
+                title: "Desarrollador Frontend",
+                company: "Tech Solutions",
+                location: "Caballito",
+                sector: "tecnologia",
+                salary: "$750.000",
+                address: "Av. Rivadavia 5000, Caballito, Buenos Aires",
+                contactPhone: "1132812825",
+                // URL de la imagen
+                image: "https://iili.io/FLl1pUP.png",
+                // Coordenadas aproximadas de Caballito
+                coordinates: [-34.6091, -58.4657],
+                date: new Date(2023, 10, 25),
+                premium: false,
+                urgent: true,
+                description: "Tech Solutions necesita un desarrollador frontend con experiencia en React y TypeScript. El candidato será responsable de crear interfaces de usuario intuitivas y responsivas para nuestros clientes.",
+                requirements: [
+                    "Experiencia con React y TypeScript",
+                    "Conocimientos de HTML5, CSS3 y JavaScript",
+                    "Familiaridad con metodologías ágiles",
+                    "Buena comunicación en equipo"
+                ],
+                benefits: [
+                    "Trabajo remoto flexible",
+                    "Presupuesto para capacitación",
+                    "Proyectos innovadores",
+                    "Ambiente colaborativo"
+                ]
+            }
+        ];
+        
+        // Función para renderizar los trabajos
+        function renderJobs(jobs) {
+            const jobsContainer = document.getElementById('jobs-container');
+            jobsContainer.innerHTML = '';
+            
+            jobs.forEach(job => {
+                let cardClass = 'job-card animate-in';
+                if (job.premium) cardClass += ' premium';
+                if (job.urgent) cardClass += ' urgent';
+                
+                let backCardClass = 'job-card-back animate-in';
+                if (job.premium) backCardClass += ' premium';
+                if (job.urgent) backCardClass += ' urgent';
+                
+                const flipCard = document.createElement('div');
+                flipCard.className = 'flip-card animate-in';
+                
+                let flipCardContent = `
+                    <div class="flip-card-inner">
+                        <div class="flip-card-front">
+                            <div class="${cardClass}">
+                                <div class="job-tag">${job.sector}</div>
+                                <img src="${job.image}" alt="${job.company}" class="job-image">
+                                <div class="job-content">
+                                    <h3 class="job-title">${job.title}</h3>
+                                    <p class="job-company">${job.company}</p>
+                                    <div class="job-details">
+                                        <div class="job-detail">
+                                            <i class="fas fa-map-marker-alt"></i>
+                                            <span>${job.location}</span>
+                                        </div>
+                                        <div class="job-detail">
+                                            <i class="fas fa-briefcase"></i>
+                                            <span>${job.sector}</span>
+                                        </div>
+                                    </div>
+                                    <div class="job-salary">${job.salary}</div>
+                                    
+                                    <div class="job-contact">
+                                        <div class="job-contact-info">
+                                            <i class="fas fa-phone"></i>
+                                            <span>Contacto: ${job.contactPhone}</span>
+                                        </div>
+                                        <a href="https://wa.me/549${job.contactPhone}?text=Hola, estoy interesado/a en el puesto de ${job.title} en ${job.company}. Vi la oferta en TalentHub." 
+                                           class="btn btn-whatsapp" target="_blank">
+                                            <i class="fab fa-whatsapp"></i> Contactar por WhatsApp
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flip-hint">Ver detalles <i class="fas fa-sync-alt"></i></div>
+                        </div>
+                        <div class="flip-card-back">
+                            <div class="${backCardClass}">
+                                <div class="job-tag">${job.sector}</div>
+                                <div class="back-content">
+                                    <div class="back-header">
+                                        <h3 class="job-title">${job.title}</h3>
+                                        <p class="job-company">${job.company}</p>
+                                    </div>
+                                    
+                                    <div class="back-body">
+                                        <div class="job-description">
+                                            <h4>Descripción del puesto</h4>
+                                            <p>${job.description}</p>
+                                        </div>
+                                        
+                                        <div class="job-requirements">
+                                            <h4>Requisitos</h4>
+                                            <ul>
+                                                ${job.requirements.map(req => `<li>${req}</li>`).join('')}
+                                            </ul>
+                                        </div>
+                                        
+                                        <div class="job-benefits">
+                                            <h4>Beneficios</h4>
+                                            <ul>
+                                                ${job.benefits.map(benefit => `<li>${benefit}</li>`).join('')}
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="back-footer">
+                                        <div class="job-details">
+                                            <div class="job-detail">
+                                                <i class="fas fa-map-marker-alt"></i>
+                                                <span>${job.location}</span>
+                                            </div>
+                                            <div class="job-detail">
+                                                <i class="fas fa-money-bill-wave"></i>
+                                                <span>${job.salary}</span>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="job-contact">
+                                            <div class="job-contact-info">
+                                                <i class="fas fa-phone"></i>
+                                                <span>Contacto: ${job.contactPhone}</span>
+                                            </div>
+                                            <a href="https://wa.me/549${job.contactPhone}?text=Hola, estoy interesado/a en el puesto de ${job.title} en ${job.company}. Vi la oferta en TalentHub." 
+                                               class="btn btn-whatsapp" target="_blank">
+                                                <i class="fab fa-whatsapp"></i> Contactar por WhatsApp
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flip-hint">Volver <i class="fas fa-undo"></i></div>
+                        </div>
+                    </div>
+                `;
+                
+                flipCard.innerHTML = flipCardContent;
+                
+                // Agregar insignia según el tipo
+                if (job.premium) {
+                    const premiumBadge = document.createElement('div');
+                    premiumBadge.className = 'premium-badge';
+                    premiumBadge.textContent = 'Destacado';
+                    flipCard.querySelector('.flip-card-front').appendChild(premiumBadge);
+                }
+                
+                if (job.urgent) {
+                    const urgentBadge = document.createElement('div');
+                    urgentBadge.className = 'urgent-badge';
+                    urgentBadge.textContent = 'Urgente';
+                    flipCard.querySelector('.flip-card-front').appendChild(urgentBadge);
+                }
+                
+                jobsContainer.appendChild(flipCard);
+            });
+        }
+        
+        // Función para filtrar trabajos
+        function filterJobs() {
+            const locationFilter = document.getElementById('location-filter').value;
+            const sectorFilter = document.getElementById('sector-filter').value;
+            const orderFilter = document.getElementById('order-filter').value;
+            
+            let filteredJobs = [...jobsData];
+            
+            // Filtrar por ubicación
+            if (locationFilter !== 'all') {
+                filteredJobs = filteredJobs.filter(job => job.location === locationFilter);
+            }
+            
+            // Filtrar por sector
+            if (sectorFilter !== 'all') {
+                filteredJobs = filteredJobs.filter(job => job.sector === sectorFilter);
+            }
+            
+            // Ordenar
+            if (orderFilter === 'recent') {
+                filteredJobs.sort((a, b) => b.date - a.date);
+            } else if (orderFilter === 'salary') {
+                // Ordenar por salario (extraer el valor numérico)
+                filteredJobs.sort((a, b) => {
+                    const salaryA = parseInt(a.salary.replace(/\D/g, ''));
+                    const salaryB = parseInt(b.salary.replace(/\D/g, ''));
+                    return salaryB - salaryA;
+                });
+            } else if (orderFilter === 'company') {
+                filteredJobs.sort((a, b) => a.company.localeCompare(b.company));
+            } else if (orderFilter === 'premium') {
+                // Los premium primero
+                filteredJobs.sort((a, b) => {
+                    if (a.premium && !b.premium) return -1;
+                    if (!a.premium && b.premium) return 1;
+                    return 0;
+                });
+            } else if (orderFilter === 'urgent') {
+                // Los urgentes primero
+                filteredJobs.sort((a, b) => {
+                    if (a.urgent && !b.urgent) return -1;
+                    if (!a.urgent && b.urgent) return 1;
+                    return 0;
+                });
+            }
+            
+            renderJobs(filteredJobs);
+        }
+        
+        // Inicializar mapa
+        let map;
+        let markers = [];
+        function initMap() {
+            // Calcular el centro del mapa entre todas las ubicaciones
+            let sumLat = 0, sumLng = 0;
+            jobsData.forEach(job => {
+                sumLat += job.coordinates[0];
+                sumLng += job.coordinates[1];
+            });
+            const centerLat = sumLat / jobsData.length;
+            const centerLng = sumLng / jobsData.length;
+            
+            // Crear mapa centrado en el punto medio
+            map = L.map('map').setView([centerLat, centerLng], 12);
+            
+            // Añadir capa de mapa
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+            
+            // Añadir marcadores para cada trabajo
+            jobsData.forEach(job => {
+                // Crear un icono personalizado para los trabajos
+                let iconHtml;
+                if (job.urgent) {
+                    iconHtml = '<div style="background-color: #ff3333; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; border: 2px solid #fff;"><i class="fas fa-fire"></i></div>';
+                } else if (job.premium) {
+                    iconHtml = '<div style="background-color: #d4af37; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #000; font-weight: bold; border: 2px solid #fff;"><i class="fas fa-star"></i></div>';
+                } else {
+                    iconHtml = '<div style="background-color: #e82127; width: 25px; height: 25px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold;"><i class="fas fa-briefcase"></i></div>';
+                }
+                
+                const customIcon = L.divIcon({
+                    html: iconHtml,
+                    iconSize: job.premium || job.urgent ? [30, 30] : [25, 25],
+                    className: 'custom-marker'
+                });
+                
+                const marker = L.marker(job.coordinates, { icon: customIcon }).addTo(map);
+                
+                // Crear popup con información del trabajo
+                const popupContent = `
+                    <div style="width: 250px;">
+                        <h3 style="margin: 0 0 10px 0; color: ${job.urgent ? '#ff3333' : (job.premium ? '#d4af37' : '#e82127')};">${job.title}</h3>
+                        <p style="margin: 0 0 5px 0;"><strong>Empresa:</strong> ${job.company}</p>
+                        <p style="margin: 0 0 5px 0;"><strong>Ubicación:</strong> ${job.address}</p>
+                        <p style="margin: 0 0 5px 0;"><strong>Rubro:</strong> ${job.sector}</p>
+                        <p style="margin: 0 0 10px 0;"><strong>Salario:</strong> ${job.salary}</p>
+                        <p style="margin: 0 0 10px 0;"><strong>Contacto:</strong> ${job.contactPhone}</p>
+                        <a href="https://wa.me/549${job.contactPhone}?text=Hola, estoy interesado/a en el puesto de ${job.title} en ${job.company}. Vi la oferta en TalentHub." 
+                           class="btn ${job.premium ? '' : 'btn-whatsapp'}" target="_blank" style="width: 100%; padding: 8px; background-color: ${job.urgent ? '#ff3333' : (job.premium ? '#d4af37' : '#25D366')}; color: ${job.premium ? '#000' : '#fff'};">
+                            <i class="fab fa-whatsapp"></i> Contactar
+                        </a>
+                    </div>
+                `;
+                
+                marker.bindPopup(popupContent);
+                markers.push(marker);
+            });
+            
+            // Actualizar contador de ubicaciones
+            document.getElementById('location-count').textContent = markers.length;
+        }
+        
+        // Event listeners para filtros
+        document.getElementById('location-filter').addEventListener('change', filterJobs);
+        document.getElementById('sector-filter').addEventListener('change', filterJobs);
+        document.getElementById('order-filter').addEventListener('change', filterJobs);
+        
+        // Menú móvil
+        document.querySelector('.menu-toggle').addEventListener('click', function() {
+            document.querySelector('nav ul').classList.toggle('active');
+        });
+        
+        // Navegación suave
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                const targetId = this.getAttribute('href');
+                const targetSection = document.querySelector(targetId);
+                
+                window.scrollTo({
+                    top: targetSection.offsetTop - 80,
+                    behavior: 'smooth'
+                });
+                
+                // Cerrar menú móvil si está abierto
+                document.querySelector('nav ul').classList.remove('active');
+            });
+        });
+        
+        // Animación al hacer scroll
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: "0px 0px -50px 0px"
+        };
+        
+        const observer = new IntersectionObserver(function(entries) {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('animate-in');
+                }
+            });
+        }, observerOptions);
+        
+        document.querySelectorAll('.section-title, .section-subtitle, .filters, .jobs-container, .map-container, .contact-container').forEach(el => {
+            observer.observe(el);
+        });
+        
+        // Inicializar la página
+        document.addEventListener('DOMContentLoaded', function() {
+            renderJobs(jobsData);
+            
+            // Asegurarse de que el mapa se inicialice después de que el contenedor sea visible
+            setTimeout(function() {
+                initMap();
+                
+                // Forzar un redibujado del mapa
+                map.invalidateSize();
+            }, 500);
+        });
+    </script>
+</body>
+</html>
